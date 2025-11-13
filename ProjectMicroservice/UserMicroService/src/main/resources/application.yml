@@ -1,0 +1,72 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: USER-SERVICE
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/microservice
+    username: root
+    password: root
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.MySQL8Dialect
+
+  config:
+    import: "optional:configserver:http://localhost:8084"
+
+# ✅ Resilience4j Configuration
+resilience4j:
+
+  circuitbreaker:
+    instances:
+      userating:
+        register-health-indicator: true
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        permitted-number-of-calls-in-half-open-state: 2
+        wait-duration-in-open-state: 10s
+        failure-rate-threshold: 50
+        automatic-transition-from-open-to-half-open-enabled: true
+
+  retry:
+    instances:
+      userating-retry:
+        max-attempts: 3
+        wait-duration: 2s
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - java.lang.Exception
+          - java.lang.RuntimeException
+          - feign.FeignException
+          - java.lang.Throwable
+        ignore-exceptions: []
+
+  ratelimiter:
+    instances:
+      userServiceLimiter:
+        limit-for-period: 3           # ✅ Allow 3 calls per refresh period
+        limit-refresh-period: 10s     # ✅ After 10 seconds, quota reset
+        timeout-duration: 2s          # ✅ Max wait time if limit exceeded
+
+# ✅ Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,circuitbreakers,circuitbreakerevents,ratelimiters
+  health:
+    circuitbreakers:
+      enabled: true
+    ratelimiters:
+      enabled: true
+  endpoint:
+    health:
+      show-details: always
